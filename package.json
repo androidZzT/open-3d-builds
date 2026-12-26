@@ -1,0 +1,26 @@
+{
+  "name": "open-3d-builds",
+  "version": "0.1.0",
+  "description": "Local, open-source 3D Builds Studio — visualize parametric STL/3MF assemblies, simulate layer-by-layer CoreXY 3D printing, and test kinematics in any browser.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build_studio.mjs",
+    "cad": "python3 examples/geneva-drive/build_geneva_cad.py",
+    "serve": "python3 -m http.server 8799 --bind 127.0.0.1"
+  },
+  "keywords": [
+    "3d-printing",
+    "cad",
+    "stl",
+    "3mf",
+    "threejs",
+    "parametric",
+    "geneva-drive",
+    "corexy"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/androidZzT/open-3d-builds"
+  }
+}
