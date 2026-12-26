@@ -1,8 +1,8 @@
 <div align="center">
   <img src="docs/hero.png" width="720" alt="open-3d-builds 界面预览" style="border-radius:16px">
   <h1>open-3d-builds</h1>
-  <strong>单文件本地 3D Builds Studio —— 浏览器拖入 STL 即可检查网格、模拟 CoreXY 逐层打印与机械装配</strong>
-  <p><em>无需账号、无需上传云端、零构建依赖，打开网页就能跑。</em></p>
+  <strong>本地 3D Builds Studio —— 直接接入本机 agy / codex 账号对话做 3D 模型，模拟 CoreXY 逐层打印与机械装配</strong>
+  <p><em>既可以作为单文件静态网页拖入 STL 预览，也可以启动零依赖本地桥接，用 Antigravity (agy) 与 Codex (codex) 对话直接生成可打印模型。</em></p>
 
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow?style=flat-square" alt="License: MIT"></a>
@@ -13,10 +13,10 @@
 
   <p>
     <a href="#为什么做这个">为什么做这个</a> &bull;
+    <a href="#ai-对话建模agy--codex">AI 对话建模</a> &bull;
     <a href="#功能界面">功能界面</a> &bull;
     <a href="#快速上手">快速上手</a> &bull;
     <a href="#参数化-cad-示例">参数化 CAD</a> &bull;
-    <a href="#实现原理">实现原理</a> &bull;
     <a href="README.md">English</a>
   </p>
 </div>
@@ -32,6 +32,20 @@
 - 如果是带运动结构的机械件，转满 360° 到底会不会打齿卡死？
 
 普通网页 STL 查看器只能对着一坨灰模转来转去，而云端 3D 构建平台大多绑着账号和远端算力。`open-3d-builds` 把整个可视化流程压进了一个静态 `index.html`，直接挂 GitHub Pages 或本地起个静态服务就能用。往窗口里拖入任意二进制或 ASCII `.stl`，立刻上 CoreXY 热床跑逐层打印模拟；默认还内置了一套 5 件套黑金日内瓦轮（Geneva Drive）机械桌搭，从打印、拼装到运转全链路可交互。
+
+---
+
+## AI 对话建模（agy + codex）
+
+<div align="center">
+  <img src="docs/ai-builder.png" width="100%" alt="接入本地 agy 与 codex 账号直接对话生成 3D 模型">
+</div>
+
+本地运行 `npm run studio`，即可把本机已登录的 **`agy`**（Antigravity CLI）与 **`codex`**（OpenAI Codex CLI）账号直接接入网页左侧对话栏：
+
+- **只做 3D 模型的纯 CAD 对话**：用中英文直接描述想要打印的物件。本地桥接以非交互纯文本模式调用 `agy` / `codex`（不开放任意 shell 写入权限），在独立构建目录中执行生成的纯 Python `cad_kit.py` 建模脚本，校验封闭水密（`open_edges = 0`），报错时自动反馈堆栈修复一次。
+- **生成完立刻进打印与拼装流程**：每个多件模型会自动按分色排上 CoreXY 热床演示逐层打印（`Build it · Step 1`）、落位拼装（`Build it · Step 2`），并在 `Try it` 舞台支持爆炸拆解、X-Ray 透视与逐件下载 `.stl`。
+- **多轮迭代与跨模型切换**：围绕当前模型继续提修改意见（如「底座加厚 3mm、背板加理线槽」），对话中随时在 `agy` 和 `codex` 之间切换也能保留当前建模代码上下文。
 
 ---
 
@@ -68,17 +82,17 @@
 
 打开 **[androidzzt.github.io/open-3d-builds](https://androidzzt.github.io/open-3d-builds/)**，把本地 `.stl` 文件直接拖进浏览器窗口即可。文件只在浏览器内存解析，不会上传到任何服务器。
 
-### 方式二：本地运行
+### 方式二：本地启动（含 `agy` / `codex` 对话建模）
 
 ```bash
 git clone https://github.com/androidZzT/open-3d-builds.git
 cd open-3d-builds
-npm run serve
+npm run studio
 ```
 
 浏览器访问 `http://127.0.0.1:8799/` 即可。
 
-> `npm run serve` 底层执行 `python3 -m http.server 8799 --bind 127.0.0.1`，换成 `npx serve`、`caddy`、`nginx` 或 GitHub Pages 都可以直接跑。
+> `npm run studio` 仅监听 `127.0.0.1:8799`，零 npm 第三方依赖，通过官方 CLI（`agy models`、`codex login status`）自动识别本机登录态；即使未安装这两个 CLI，静态 STL 预览和日内瓦轮演示仍可正常使用。
 
 ---
 
@@ -134,7 +148,10 @@ Total assembled kit (5 printed pieces): 5,480 tris | ~66.6g PLA (no supports)
 ```text
 open-3d-builds/
 ├── index.html                           # 编译好的单文件 Studio（GitHub Pages 入口）
-├── package.json                         # cad / build / serve 脚本（零 npm 依赖）
+├── package.json                         # studio / cad / build 脚本（零 npm 依赖）
+├── server/
+│   ├── bridge.mjs                       # 本地 Studio 服务 + agy / codex AI 建模桥接
+│   └── cad_kit.py                       # 零依赖纯 Python 水密参数化 CAD 库
 ├── scripts/
 │   └── build_studio.mjs                 # 将示例 STL 打包进 index.html 的构建脚本
 ├── examples/
@@ -142,7 +159,7 @@ open-3d-builds/
 │       ├── build_geneva_cad.py          # 纯 Python 参数化 CAD + 水密/防干涉校验
 │       ├── stl/                         # 5 个水密 STL（含公差测试片）
 │       └── 3mf/                         # 双色分盘 3MF + 装配预览文件
-├── docs/                                # README 头图与界面截图
+├── docs/                                # README 头图、AI 建模与界面截图
 ├── README.md
 ├── README_CN.md
 └── LICENSE

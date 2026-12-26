@@ -1,8 +1,8 @@
 <div align="center">
   <img src="docs/hero.png" width="720" alt="open-3d-builds studio preview" style="border-radius:16px">
   <h1>open-3d-builds</h1>
-  <strong>A single-file local 3D Builds Studio for STL inspection, CoreXY layer print simulation, and mechanical assembly</strong>
-  <p><em>Drop your own .STL files in any browser — no account, no cloud upload, no build chain required.</em></p>
+  <strong>A local 3D Builds Studio — chat with your local agy or codex account to generate 3D models, simulate CoreXY printing, and test assemblies</strong>
+  <p><em>Works as a single static HTML file for STL drag &amp; drop, or pair with the zero-dependency local bridge to build models directly via Antigravity (agy) and Codex (codex).</em></p>
 
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow?style=flat-square" alt="License: MIT"></a>
@@ -13,10 +13,10 @@
 
   <p>
     <a href="#why">Why</a> &bull;
+    <a href="#ai-3d-builder">AI Builder</a> &bull;
     <a href="#what-it-does">Views</a> &bull;
     <a href="#quick-start">Quick Start</a> &bull;
     <a href="#parametric-cad-example">Parametric CAD</a> &bull;
-    <a href="#how-it-works">How It Works</a> &bull;
     <a href="README_CN.md">中文</a>
   </p>
 </div>
@@ -32,6 +32,20 @@ You finish a parametric 3D part in Python or OpenSCAD and export a folder of `.s
 - If it is a moving mechanism, does it bind anywhere across a full 360-degree turn?
 
 Most browser 3D viewers stop at spinning a static grey mesh, and hosted 3D build tools lock the preview behind proprietary accounts or servers. `open-3d-builds` packs the whole workflow into a single static `index.html` you can open on GitHub Pages or host locally. Drop any binary or ASCII `.stl` file onto the window to slice-preview it on a simulated CoreXY gantry, or inspect the built-in 5-part Geneva Drive desk toy from print bed to live kinematics.
+
+---
+
+## AI 3D Builder (agy + codex)
+
+<div align="center">
+  <img src="docs/ai-builder.png" width="100%" alt="AI 3D Builder chatting with local agy and codex accounts">
+</div>
+
+Run `npm run studio` locally to connect your already-authenticated **`agy`** (Antigravity CLI) and **`codex`** (OpenAI Codex CLI) accounts directly to the Studio drawer:
+
+- **Model-only CAD chat**: describe what you want to print in plain English or Chinese. The bridge invokes your local `agy` or `codex` CLI in non-interactive text mode (no arbitrary shell execution), compiles the generated pure-Python `cad_kit.py` script in an isolated build folder, verifies closed-shell watertightness (`open_edges = 0`), and auto-repairs syntax errors once if needed.
+- **Instant CoreXY print & assembly**: every generated multi-part model lands directly onto the heated build plate for layer-by-layer printing (`Build it · Step 1`), animates into its assembled pose (`Build it · Step 2`), and opens for exploded / X-Ray inspection (`Try it`) with one-click per-part `.stl` downloads.
+- **Multi-turn iteration & provider switching**: refine an existing model in follow-up turns ("thicken the base by 3 mm, add a rear cable slot") — even switching between `agy` and `codex` mid-session while keeping the active CAD script in context.
 
 ---
 
@@ -68,17 +82,17 @@ Most browser 3D viewers stop at spinning a static grey mesh, and hosted 3D build
 
 Visit **[androidzzt.github.io/open-3d-builds](https://androidzzt.github.io/open-3d-builds/)** and drag any `.stl` file straight onto the page. Your files stay in local browser memory and are never uploaded.
 
-### Option 2: Run locally
+### Option 2: Run locally with AI Builder (`agy` + `codex`)
 
 ```bash
 git clone https://github.com/androidZzT/open-3d-builds.git
 cd open-3d-builds
-npm run serve
+npm run studio
 ```
 
 Then open `http://127.0.0.1:8799/`.
 
-> `npm run serve` runs `python3 -m http.server 8799 --bind 127.0.0.1`. Any static HTTP server works (`npx serve`, `caddy`, `nginx`, or GitHub Pages).
+> `npm run studio` starts [server/bridge.mjs](server/bridge.mjs) on `127.0.0.1:8799` with zero npm dependencies. It auto-detects local `agy` and `codex` logins via documented CLI commands (`agy models`, `codex login status`). If neither CLI is installed, the static STL viewer and Geneva Drive showcase still run normally.
 
 ---
 
@@ -134,7 +148,10 @@ Ready-to-slice two-plate 3MF files (`plate1_matte_black.3mf` + `plate2_silk_gold
 ```text
 open-3d-builds/
 ├── index.html                           # Compiled standalone Studio (GitHub Pages entry)
-├── package.json                         # cad / build / serve scripts (zero npm deps)
+├── package.json                         # studio / cad / build scripts (zero npm deps)
+├── server/
+│   ├── bridge.mjs                       # Localhost Studio server + agy / codex AI CAD bridge
+│   └── cad_kit.py                       # Zero-dependency pure-Python watertight CAD helper
 ├── scripts/
 │   └── build_studio.mjs                 # Generates index.html with embedded demo STLs
 ├── examples/
@@ -142,7 +159,7 @@ open-3d-builds/
 │       ├── build_geneva_cad.py          # Pure-Python parametric CAD + manifold & clearance checks
 │       ├── stl/                         # 5 watertight STLs (incl. tolerance gauge)
 │       └── 3mf/                         # Split-plate 3MFs + assembled preview
-├── docs/                                # README hero & viewport captures
+├── docs/                                # README hero, AI Builder & viewport captures
 ├── README.md
 ├── README_CN.md
 └── LICENSE

@@ -4,9 +4,10 @@
   "description": "Local, open-source 3D Builds Studio — visualize parametric STL/3MF assemblies, simulate layer-by-layer CoreXY 3D printing, and test kinematics in any browser.",
   "type": "module",
   "scripts": {
+    "studio": "node server/bridge.mjs",
     "build": "node scripts/build_studio.mjs",
     "cad": "python3 examples/geneva-drive/build_geneva_cad.py",
-    "serve": "python3 -m http.server 8799 --bind 127.0.0.1"
+    "serve": "node server/bridge.mjs"
   },
   "keywords": [
     "3d-printing",

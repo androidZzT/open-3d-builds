@@ -4,20 +4,22 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B0D12'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23E6B85C'/%3E%3C/svg%3E" />
-<title>Open 3D Builds Studio · Local 3D Print &amp; Kinematics Visualizer</title>
+<title>Open 3D Builds Studio · Local AI 3D Print &amp; Assembly Visualizer</title>
 <style>
   :root {
     --bg: #0B0D12;
-    --panel: rgba(18, 21, 28, 0.90);
+    --panel: rgba(18, 21, 28, 0.92);
     --border: rgba(255, 255, 255, 0.11);
     --gold: #E6B85C;
     --gold-soft: rgba(230, 184, 92, 0.16);
     --cyan: #38BDF8;
     --green: #10B981;
+    --red: #F87171;
     --text: #F1F5F9;
     --muted: #94A3B8;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  input, textarea, select, pre, code, .selectable { user-select: text; }
   html, body {
     width: 100%; height: 100%; overflow: hidden;
     background: var(--bg); color: var(--text);
@@ -42,23 +44,24 @@
 
   /* Top Navigation Bar */
   .topbar {
-    position: fixed; top: 0; left: 0; right: 0; height: 56px; z-index: 20;
-    display: flex; align-items: center; justify-content: space-between; padding: 0 20px;
-    background: linear-gradient(180deg, rgba(11,13,18,0.92) 0%, rgba(11,13,18,0.68) 100%);
+    position: fixed; top: 0; left: 0; right: 0; height: 56px; z-index: 30;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 18px;
+    background: linear-gradient(180deg, rgba(11,13,18,0.94) 0%, rgba(11,13,18,0.72) 100%);
     backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--border);
+    gap: 10px;
   }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; letter-spacing: 0.3px; }
-  .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 10px var(--gold); }
-  .brand-sub { color: var(--muted); font-weight: 500; font-size: 12px; margin-left: 2px; }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 14px; letter-spacing: 0.3px; min-width: 0; }
+  .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 10px var(--gold); flex-shrink: 0; }
+  .brand-sub { color: var(--muted); font-weight: 500; font-size: 12px; margin-left: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
 
   .tabs {
     display: flex; align-items: center; gap: 4px;
     background: rgba(255,255,255,0.05); padding: 4px; border-radius: 10px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--border); flex-shrink: 0;
   }
   .tab-btn {
-    padding: 6px 16px; border: none; border-radius: 7px; cursor: pointer;
+    padding: 6px 15px; border: none; border-radius: 7px; cursor: pointer;
     background: transparent; color: var(--muted); font-size: 13px; font-weight: 600;
     transition: all 0.18s ease;
   }
@@ -68,15 +71,174 @@
     box-shadow: inset 0 0 0 1px rgba(230, 184, 92, 0.42);
   }
 
-  .top-actions { display: flex; align-items: center; gap: 8px; }
+  .top-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
   .chip-btn {
-    padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border);
+    padding: 6px 11px; border-radius: 8px; border: 1px solid var(--border);
     background: rgba(255,255,255,0.05); color: var(--text); font-size: 12px;
-    cursor: pointer; transition: all 0.15s;
+    cursor: pointer; transition: all 0.15s; white-space: nowrap;
   }
   .chip-btn:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.22); }
   .chip-btn.active { background: var(--gold-soft); color: var(--gold); border-color: rgba(230,184,92,0.5); }
   .chip-btn.primary { background: rgba(230,184,92,0.18); color: var(--gold); border-color: rgba(230,184,92,0.5); font-weight: 600; }
+  .chip-btn.ai-live {
+    background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(230,184,92,0.20));
+    color: #FDE68A; border-color: rgba(230,184,92,0.58); font-weight: 600;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  .status-dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+  /* Left AI Builder Drawer */
+  .ai-drawer {
+    position: fixed; top: 68px; left: 16px; bottom: 20px; width: 358px; z-index: 25;
+    background: rgba(15, 18, 25, 0.94); backdrop-filter: blur(18px);
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 16px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.62);
+    display: flex; flex-direction: column; overflow: hidden;
+    transition: transform 0.22s ease, opacity 0.2s ease;
+  }
+  .ai-drawer.closed { transform: translateX(-390px); opacity: 0; pointer-events: none; }
+  .ai-head {
+    padding: 13px 15px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .ai-head-title { font-size: 13.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .ai-head-actions { display: flex; align-items: center; gap: 6px; }
+  .mini-btn {
+    padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border);
+    background: rgba(255,255,255,0.05); color: var(--muted); font-size: 11px;
+    cursor: pointer; font-weight: 600;
+  }
+  .mini-btn:hover { color: #fff; background: rgba(255,255,255,0.11); }
+  .mini-btn.active { color: var(--gold); border-color: rgba(230,184,92,0.45); background: var(--gold-soft); }
+
+  .ai-provider-bar {
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 8px; background: rgba(255,255,255,0.02);
+  }
+  .prov-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .prov-btn {
+    padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border);
+    background: rgba(255,255,255,0.04); color: var(--muted); font-size: 12px; font-weight: 600;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+    transition: all 0.15s;
+  }
+  .prov-btn:hover { color: #fff; }
+  .prov-btn.active { background: var(--gold-soft); color: var(--gold); border-color: rgba(230,184,92,0.55); }
+  .prov-btn.offline { opacity: 0.45; }
+  .model-row { display: flex; align-items: center; gap: 8px; }
+  .model-select {
+    flex: 1; background: rgba(9, 12, 18, 0.9); color: var(--text);
+    border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px;
+    font-size: 12px; outline: none;
+  }
+  .model-select:focus { border-color: rgba(230,184,92,0.55); }
+
+  .ai-body {
+    flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .msg {
+    padding: 10px 12px; border-radius: 11px; font-size: 12.5px; line-height: 1.55;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .msg.user {
+    background: rgba(230,184,92,0.14); border: 1px solid rgba(230,184,92,0.34);
+    color: #FEF3C7; align-self: flex-end; max-width: 92%;
+  }
+  .msg.assistant {
+    background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text); align-self: stretch;
+  }
+  .msg.err {
+    background: rgba(248,113,113,0.12); border: 1px solid rgba(248,113,113,0.35);
+    color: #FECACA;
+  }
+  .msg-status {
+    display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--gold);
+    padding: 9px 11px; border-radius: 10px; background: rgba(230,184,92,0.09);
+    border: 1px solid rgba(230,184,92,0.28);
+  }
+  .spinner {
+    width: 13px; height: 13px; border-radius: 50%;
+    border: 2px solid rgba(230,184,92,0.25); border-top-color: var(--gold);
+    animation: spin 0.75s linear infinite; flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .build-card {
+    margin-top: 8px; padding: 10px; border-radius: 9px;
+    background: rgba(11, 14, 20, 0.85); border: 1px solid rgba(16,185,129,0.35);
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .build-card-title { font-size: 12.5px; font-weight: 700; color: #ECFDF5; display: flex; justify-content: space-between; gap: 6px; }
+  .build-card-meta { font-size: 11px; color: var(--muted); }
+  .build-card-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .starter-wrap { display: flex; flex-direction: column; gap: 7px; }
+  .starter-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .starter-chip {
+    text-align: left; padding: 8px 10px; border-radius: 9px;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09);
+    color: var(--text); font-size: 12px; cursor: pointer; transition: all 0.15s;
+  }
+  .starter-chip:hover { border-color: rgba(230,184,92,0.5); background: rgba(230,184,92,0.1); color: var(--gold); }
+
+  .offline-box {
+    padding: 13px; border-radius: 10px; background: rgba(255,255,255,0.04);
+    border: 1px dashed rgba(230,184,92,0.4); font-size: 12px; line-height: 1.6; color: var(--muted);
+  }
+  .offline-box code {
+    display: block; margin-top: 8px; padding: 8px 10px; border-radius: 7px;
+    background: #090C12; color: var(--gold); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+  }
+
+  .ai-foot {
+    padding: 10px 12px; border-top: 1px solid var(--border);
+    background: rgba(9, 12, 18, 0.72); display: flex; flex-direction: column; gap: 7px;
+  }
+  .ai-textarea {
+    width: 100%; min-height: 58px; max-height: 120px; resize: vertical;
+    background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+    border-radius: 9px; padding: 8px 10px; color: var(--text); font-size: 12.5px;
+    font-family: inherit; outline: none; line-height: 1.45;
+  }
+  .ai-textarea:focus { border-color: rgba(230,184,92,0.55); }
+  .ai-foot-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .ai-hint { font-size: 11px; color: var(--muted); }
+  .send-btn {
+    padding: 7px 14px; border-radius: 8px; border: 1px solid rgba(230,184,92,0.6);
+    background: rgba(230,184,92,0.22); color: var(--gold); font-size: 12.5px; font-weight: 700;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .send-btn:hover:not(:disabled) { background: rgba(230,184,92,0.34); }
+  .send-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .history-item {
+    padding: 9px 10px; border-radius: 9px; background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08); cursor: pointer;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .history-item:hover { border-color: rgba(230,184,92,0.5); background: rgba(230,184,92,0.08); }
+
+  /* Code Preview Modal */
+  .code-modal {
+    position: fixed; inset: 0; z-index: 80; background: rgba(6,8,12,0.75);
+    backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center;
+    padding: 28px;
+  }
+  .code-sheet {
+    width: min(760px, 92vw); max-height: 82vh; background: #0E121A;
+    border: 1px solid var(--border); border-radius: 14px; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .code-sheet-head {
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700;
+  }
+  .code-sheet pre {
+    padding: 16px; overflow: auto; font-size: 12px; line-height: 1.55; color: #CBD5E1;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
 
   /* Right Floating Inspector Card */
   .side-card {
@@ -113,7 +275,7 @@
   .part-spec { font-size: 11px; color: var(--muted); margin-top: 2px; }
   .part-eye {
     background: none; border: 1px solid var(--border); color: var(--muted);
-    border-radius: 6px; padding: 3px 7px; font-size: 11px; cursor: pointer;
+    border-radius: 6px; padding: 3px 7px; font-size: 11px; cursor: pointer; text-decoration: none;
   }
   .part-eye.on { color: var(--gold); border-color: rgba(230,184,92,0.45); }
 
@@ -133,7 +295,9 @@
     border: 1px solid var(--border); border-radius: 14px;
     padding: 10px 16px; display: flex; align-items: center; gap: 12px;
     box-shadow: 0 18px 44px rgba(0,0,0,0.58);
+    transition: left 0.22s ease;
   }
+  body.ai-open .dock { left: calc(50% + 170px); }
   .dock-btn {
     padding: 7px 14px; border-radius: 8px; border: 1px solid transparent;
     background: transparent; color: var(--muted); font-size: 13px; font-weight: 600;
@@ -142,16 +306,18 @@
   .dock-btn:hover { color: #fff; background: rgba(255,255,255,0.07); }
   .dock-btn.active { background: rgba(230,184,92,0.2); color: var(--gold); border-color: rgba(230,184,92,0.45); }
   .dock-sep { width: 1px; height: 22px; background: var(--border); }
-  .dock-range { width: 180px; accent-color: var(--gold); cursor: pointer; }
-  .dock-label { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 62px; text-align: center; }
+  .dock-range { width: 165px; accent-color: var(--gold); cursor: pointer; }
+  .dock-label { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 58px; text-align: center; }
 
   /* Left Live Telemetry HUD */
   .hud-left {
     position: fixed; top: 72px; left: 20px; z-index: 15;
     background: var(--panel); backdrop-filter: blur(12px);
     border: 1px solid var(--border); border-radius: 12px;
-    padding: 12px 15px; min-width: 230px;
+    padding: 12px 15px; min-width: 225px;
+    transition: left 0.22s ease;
   }
+  body.ai-open .hud-left { left: 390px; }
   .hud-k { font-size: 11px; color: var(--gold); letter-spacing: 1px; font-weight: 700; }
   .hud-v { font-size: 15px; font-weight: 700; margin-top: 3px; }
   .hud-s { font-size: 11.5px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
@@ -192,6 +358,7 @@
     </div>
 
     <div class="top-actions">
+      <button id="btn-ai" class="chip-btn ai-live"><span class="status-dot" id="ai-dot"></span><span id="btn-ai-label">AI Build</span></button>
       <button id="btn-import" class="chip-btn primary">+ Import STL</button>
       <button id="btn-demo" class="chip-btn hidden">↩ Geneva Demo</button>
       <button id="btn-wire" class="chip-btn">Wireframe</button>
@@ -200,6 +367,51 @@
       <button id="btn-lang" class="chip-btn">中文</button>
     </div>
   </header>
+
+  <section id="ai-drawer" class="ai-drawer closed" aria-label="AI 3D Builder">
+    <div class="ai-head">
+      <div class="ai-head-title">
+        <span class="status-dot" id="ai-head-dot"></span>
+        <span id="ai-title">AI 3D Builder</span>
+      </div>
+      <div class="ai-head-actions">
+        <button id="ai-btn-history" class="mini-btn">History</button>
+        <button id="ai-btn-new" class="mini-btn">+ New</button>
+        <button id="ai-btn-close" class="mini-btn">×</button>
+      </div>
+    </div>
+
+    <div class="ai-provider-bar">
+      <div class="prov-tabs">
+        <button id="prov-agy" class="prov-btn active"><span class="status-dot" id="dot-agy"></span>Antigravity (agy)</button>
+        <button id="prov-codex" class="prov-btn"><span class="status-dot" id="dot-codex"></span>Codex (codex)</button>
+      </div>
+      <div class="model-row">
+        <select id="ai-model-select" class="model-select"></select>
+        <button id="ai-btn-refresh" class="mini-btn" title="Refresh local CLI status">↻</button>
+      </div>
+    </div>
+
+    <div id="ai-body" class="ai-body"></div>
+
+    <div class="ai-foot">
+      <textarea id="ai-input" class="ai-textarea" placeholder="Describe a 3D printable model to build (or refine the current one)..."></textarea>
+      <div class="ai-foot-row">
+        <span class="ai-hint" id="ai-hint">⌘/Ctrl + Enter · Model-only CAD</span>
+        <button id="ai-send" class="send-btn">Build 3D</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="code-modal" class="code-modal hidden">
+    <div class="code-sheet">
+      <div class="code-sheet-head">
+        <span id="code-modal-title">generate.py</span>
+        <button id="code-modal-close" class="mini-btn">Close</button>
+      </div>
+      <pre id="code-modal-body"></pre>
+    </div>
+  </div>
 
   <div id="hud-left" class="hud-left">
     <div id="hud-k" class="hud-k">BUILD IT · STEP 1 / 2</div>
@@ -225,7 +437,6 @@ const GENEVA_Z = 16.75;
 const CAP_TOP_Z = 25.4;
 
 function parseSTLBuffer(arrayBuffer) {
-  // Detect ASCII vs Binary STL safely
   const dv = new DataView(arrayBuffer);
   let isBinary = false;
   if (arrayBuffer.byteLength >= 84) {
@@ -342,6 +553,20 @@ const xRayMat = new THREE.MeshPhysicalMaterial({
   color: 0x38bdf8, roughness: 0.12, metalness: 0.1, transmission: 0.72, transparent: true, opacity: 0.42, side: THREE.DoubleSide
 });
 
+function makeColorMat(hexColor, useClip) {
+  const c = new THREE.Color(hexColor || '#E6B85C');
+  const lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+  const isMetallicGold = (hexColor || '').toLowerCase().includes('e0b2') || (hexColor || '').toLowerCase().includes('e6b8') || (hexColor || '').toLowerCase().includes('d4af');
+  return new THREE.MeshStandardMaterial({
+    color: c,
+    roughness: isMetallicGold ? 0.26 : (lum < 0.25 ? 0.55 : 0.38),
+    metalness: isMetallicGold ? 0.76 : 0.22,
+    clippingPlanes: useClip ? [printClipPlane] : [],
+    clipShadows: true,
+    side: THREE.DoubleSide,
+  });
+}
+
 const cadGrid = new THREE.GridHelper(420, 42, 0x2b3344, 0x161a23);
 scene.add(cadGrid);
 
@@ -371,7 +596,7 @@ deskMesh.position.y = -6.1;
 deskMesh.receiveShadow = true;
 deskGroup.add(deskMesh);
 const matMesh = new THREE.Mesh(
-  new THREE.BoxGeometry(190, 1.2, 130),
+  new THREE.BoxGeometry(210, 1.2, 160),
   new THREE.MeshStandardMaterial({ color: 0x1b262c, roughness: 0.85, metalness: 0.05 })
 );
 matMesh.position.y = -0.5;
@@ -397,7 +622,7 @@ const peiPlate = new THREE.Mesh(new THREE.BoxGeometry(224, 2.2, 184), peiMat);
 peiPlate.position.set(0, -1.1, 0); peiPlate.receiveShadow = true;
 printerGroup.add(peiPlate);
 
-const pxOff = 122, pzOff = 102, pH = 148;
+const pxOff = 122, pzOff = 102, pH = 165;
 for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
   const col = new THREE.Mesh(new THREE.BoxGeometry(8, pH, 8), frameMat);
   col.position.set(sx * pxOff, pH / 2 - 2, sz * pzOff);
@@ -460,7 +685,7 @@ for (const sx of [-1, 1]) {
 scene.add(dualPlatesGroup);
 
 // ============================================================================
-// 3. DEMO GENEVA ROOT + CUSTOM USER-IMPORTED STL ROOT
+// 3. DEMO GENEVA ROOT + CUSTOM STL ROOT + AI MULTI-PART BUILD ROOT
 // ============================================================================
 const demoRoot = new THREE.Group();
 demoRoot.rotation.x = -Math.PI / 2;
@@ -495,16 +720,23 @@ lockArcRing.position.set(-C/2, 0, 23.95);
 overlayGroup.add(lockArcRing);
 demoRoot.add(overlayGroup);
 
-// Custom imported STL container (Z-up CAD space mapped to Y-up)
+// Custom imported STL container
 const customRoot = new THREE.Group();
 customRoot.rotation.x = -Math.PI / 2;
 customRoot.visible = false;
 scene.add(customRoot);
-let customItems = []; // { name, mesh, tris, size:[x,y,z], basePos:[x,y,z], visible }
+let customItems = [];
 let customMaxZ = 25;
 
+// AI-generated multi-part build container
+const aiRoot = new THREE.Group();
+aiRoot.rotation.x = -Math.PI / 2;
+aiRoot.visible = false;
+scene.add(aiRoot);
+let aiBuild = null; // { buildId, manifest, code, stlBaseUrl, items: [...] }
+
 // ============================================================================
-// 4. KINEMATICS, SOUND & I18N
+// 4. KINEMATICS, SOUND, STATE & I18N
 // ============================================================================
 let audioCtx = null;
 let soundEnabled = false;
@@ -549,7 +781,7 @@ function computeGenevaAngle(thetaDrive) {
 
 const state = {
   lang: 'en',            // 'en' | 'zh'
-  mode: 'demo',          // 'demo' | 'custom'
+  mode: 'demo',          // 'demo' | 'custom' | 'ai'
   tab: 'build',          // 'editor' | 'build' | 'try'
   buildSub: 'steps',     // 'steps' | 'parts'
   buildStep: 1,          // 1 = Print, 2 = Assemble
@@ -590,15 +822,32 @@ function setCameraPreset(pos, target) {
 }
 
 function resetCameraForCurrentView() {
+  if (state.mode === 'ai' && aiBuild && aiBuild.items.length) {
+    let maxH = 30, maxSpan = 100;
+    for (const it of aiBuild.items) {
+      maxH = Math.max(maxH, it.assemble_pos[2] + it.size[2]);
+      maxSpan = Math.max(maxSpan, Math.abs(it.assemble_pos[0]) * 2 + it.size[0], Math.abs(it.assemble_pos[1]) * 2 + it.size[1]);
+    }
+    const dist = Math.max(195, Math.max(maxH, maxSpan) * 2.15);
+    const ty = Math.max(22, maxH * 0.44);
+    if (state.tab === 'build' && state.buildStep === 1) {
+      setCameraPreset([215, 205, 295], [16, Math.min(48, aiBuild.manifest.max_print_z * 0.35), 0]);
+    } else if (state.tab === 'try' && state.tryScene === 'explode') {
+      setCameraPreset([dist * 0.55, ty + dist * 0.65, dist * 1.1], [0, ty + 18, 0]);
+    } else {
+      setCameraPreset([dist * 0.48, ty + dist * 0.52, dist * 0.96], [0, ty, 0]);
+    }
+    return;
+  }
   if (state.tab === 'editor') {
-    setCameraPreset([0, 125, 165], [0, 12, 0]);
+    setCameraPreset([0, 125, 175], [0, 18, 0]);
   } else if (state.tab === 'build') {
     if (state.buildSub === 'parts' && state.mode === 'demo') setCameraPreset([32, 275, 275], [32, 0, 4]);
-    else if (state.buildStep === 1) setCameraPreset([190, 180, 268], [22, 34, 0]);
-    else setCameraPreset([45, 130, 175], [8, 20, 0]);
+    else if (state.buildStep === 1) setCameraPreset([190, 185, 272], [22, 34, 0]);
+    else setCameraPreset([48, 138, 188], [6, 26, 0]);
   } else {
-    if (state.tryScene === 'explode') setCameraPreset([70, 130, 185], [0, 32, 0]);
-    else setCameraPreset([0, 125, 155], [0, 14, 0]);
+    if (state.tryScene === 'explode') setCameraPreset([76, 138, 198], [0, 36, 0]);
+    else setCameraPreset([0, 132, 172], [0, 22, 0]);
   }
 }
 
@@ -616,6 +865,13 @@ function applyMaterials() {
   for (const item of customItems) {
     item.mesh.material = isXray ? xRayMat : mSet.custom;
   }
+  if (aiBuild) {
+    for (const it of aiBuild.items) {
+      it.mesh.material = isXray ? xRayMat : (useClip ? it.printMat : it.stdMat);
+      it.stdMat.wireframe = state.wireframe;
+      it.printMat.wireframe = state.wireframe;
+    }
+  }
   for (const m of [stdMats.black, stdMats.gold, stdMats.custom, printMats.black, printMats.gold, printMats.custom]) {
     m.wireframe = state.wireframe;
   }
@@ -629,7 +885,6 @@ async function handleSTLFiles(fileList) {
   customItems = [];
   customMaxZ = 10;
 
-  // Arrange imported STLs neatly centered on PEI plate (Z=0 flat!)
   let cursorX = 0;
   const loaded = [];
   for (const f of files) {
@@ -638,7 +893,7 @@ async function handleSTLFiles(fileList) {
     const bb = g.boundingBox;
     const sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
     const cx = (bb.min.x + bb.max.x) / 2, cy = (bb.min.y + bb.max.y) / 2;
-    g.translate(-cx, -cy, -bb.min.z); // center XY, ground Z=0
+    g.translate(-cx, -cy, -bb.min.z);
     g.computeBoundingBox();
     loaded.push({ name: f.name, geo: g, sx, sy, sz, tris: g.attributes.position.count / 3 });
   }
@@ -664,10 +919,404 @@ async function handleSTLFiles(fileList) {
   resetCameraForCurrentView();
 }
 
+// Load a generated multi-part AI build into the 3D Studio
+async function loadAIBuild(data) {
+  while (aiRoot.children.length) aiRoot.remove(aiRoot.children[0]);
+  const items = [];
+  for (const p of data.manifest.parts) {
+    const resp = await fetch(`${data.stlBaseUrl}/${encodeURIComponent(p.filename)}`);
+    if (!resp.ok) throw new Error(`Failed to fetch ${p.filename}`);
+    const buf = await resp.arrayBuffer();
+    const geo = parseSTLBuffer(buf);
+    const stdMat = makeColorMat(p.color, false);
+    const printMat = makeColorMat(p.color, true);
+    const mesh = makeMesh(geo, stdMat);
+    aiRoot.add(mesh);
+    items.push({
+      ...p,
+      mesh,
+      stdMat,
+      printMat,
+      url: `${data.stlBaseUrl}/${encodeURIComponent(p.filename)}`,
+      visible: true,
+    });
+  }
+  aiBuild = {
+    buildId: data.buildId,
+    manifest: data.manifest,
+    code: data.code || '',
+    stlBaseUrl: data.stlBaseUrl,
+    items,
+  };
+  state.mode = 'ai';
+  state.tab = 'build';
+  state.buildSub = 'steps';
+  state.buildStep = 1;
+  state.buildProgress = 0;
+  state.buildPlaying = true;
+  applyMaterials();
+  updateUI();
+  resetCameraForCurrentView();
+}
+
+// ============================================================================
+// 5. LOCAL AI BRIDGE (agy + codex) CHAT DRAWER
+// ============================================================================
+const aiState = {
+  open: false,
+  bridgeOnline: false,
+  providers: null,
+  selectedProvider: 'agy',
+  selectedModel: '',
+  view: 'chat', // 'chat' | 'history'
+  sessionId: null,
+  activeBuildId: null,
+  busy: false,
+  statusText: '',
+  messages: [], // { role: 'user'|'assistant'|'error', text, build?: {...} }
+  history: [],
+};
+
+function setAIDrawerOpen(open) {
+  aiState.open = open;
+  document.getElementById('ai-drawer').classList.toggle('closed', !open);
+  document.body.classList.toggle('ai-open', open);
+  document.getElementById('btn-ai').classList.toggle('active', open);
+}
+
+function escapeHtml(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatSimpleMarkdown(s) {
+  return escapeHtml(s)
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code style="background:rgba(255,255,255,0.08);padding:1px 4px;border-radius:4px;font-size:11.5px">$1</code>');
+}
+
+function populateModelSelect() {
+  const sel = document.getElementById('ai-model-select');
+  const p = aiState.providers?.[aiState.selectedProvider];
+  if (!p) {
+    sel.innerHTML = '<option value="">Local bridge offline</option>';
+    sel.disabled = true;
+    return;
+  }
+  sel.disabled = false;
+  sel.innerHTML = p.models.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)}</option>`).join('');
+  if (aiState.selectedModel && p.models.some(m => m.id === aiState.selectedModel)) {
+    sel.value = aiState.selectedModel;
+  } else {
+    aiState.selectedModel = p.defaultModel || (p.models[0]?.id || '');
+    sel.value = aiState.selectedModel;
+  }
+}
+
+function renderProviderBar() {
+  const agy = aiState.providers?.agy;
+  const codex = aiState.providers?.codex;
+  const anyOn = Boolean(agy?.available || codex?.available);
+  document.getElementById('ai-dot').classList.toggle('on', anyOn);
+  document.getElementById('ai-head-dot').classList.toggle('on', anyOn);
+  document.getElementById('dot-agy').classList.toggle('on', Boolean(agy?.available));
+  document.getElementById('dot-codex').classList.toggle('on', Boolean(codex?.available));
+
+  const bAgy = document.getElementById('prov-agy');
+  const bCodex = document.getElementById('prov-codex');
+  bAgy.classList.toggle('active', aiState.selectedProvider === 'agy');
+  bCodex.classList.toggle('active', aiState.selectedProvider === 'codex');
+  bAgy.classList.toggle('offline', !agy?.available);
+  bCodex.classList.toggle('offline', !codex?.available);
+  bAgy.title = agy?.authStatus || 'Offline';
+  bCodex.title = codex?.authStatus || 'Offline';
+  populateModelSelect();
+}
+
+function renderAIDrawer() {
+  document.getElementById('ai-title').textContent = T('AI 3D Builder', 'AI 3D 建模对话');
+  document.getElementById('btn-ai-label').textContent = T('AI Build', 'AI 对话建模');
+  document.getElementById('ai-btn-history').textContent = aiState.view === 'history' ? T('Chat', '返回对话') : T('History', '历史模型');
+  document.getElementById('ai-btn-history').classList.toggle('active', aiState.view === 'history');
+  document.getElementById('ai-btn-new').textContent = T('+ New', '+ 新建');
+  document.getElementById('ai-input').placeholder = aiState.activeBuildId
+    ? T('Refine this 3D model (e.g. thicker base, change angle, add cable slot)...', '继续修改当前 3D 模型（如：底座加厚 3mm、加理线槽、换颜色）...')
+    : T('Describe any 3D printable model to build...', '直接描述想做的 3D 打印模型（如：双色桌面手机支架）...');
+  document.getElementById('ai-send').textContent = aiState.busy
+    ? T('Building...', '生成中...')
+    : (aiState.activeBuildId ? T('Iterate', '迭代修改') : T('Build 3D', '生成模型'));
+  document.getElementById('ai-send').disabled = aiState.busy || !aiState.bridgeOnline;
+
+  const body = document.getElementById('ai-body');
+  if (!aiState.bridgeOnline) {
+    body.innerHTML = `
+      <div class="offline-box">
+        <strong style="color:var(--gold)">${T('Connect your local agy & codex accounts', '接入本地 agy / codex 账号直接做模型')}</strong><br/>
+        ${T('This static page runs with zero backend on GitHub Pages. To chat with your local Antigravity (agy) and Codex (codex) CLIs to generate watertight STLs directly here, start the local studio bridge:', '当前页面运行在静态模式。在本地启动 Studio 桥接服务，即可直接复用本机已登录的 agy 和 codex 账号在网页对话生成 3D 模型：')}
+        <code>git clone https://github.com/androidZzT/open-3d-builds.git<br/>cd open-3d-builds && npm run studio</code>
+      </div>
+    `;
+    return;
+  }
+
+  if (aiState.view === 'history') {
+    if (!aiState.history.length) {
+      body.innerHTML = `<div class="card-sub">${T('No AI builds saved yet. Generate your first model in Chat!', '还没有历史生成记录，回对话页生成你的第一个 3D 模型吧。')}</div>`;
+      return;
+    }
+    body.innerHTML = aiState.history.map(item => `
+      <div class="history-item" data-hid="${escapeHtml(item.buildId)}">
+        <div class="build-card-title"><span>${escapeHtml(item.title)}</span><span style="color:var(--gold);font-size:10.5px">${escapeHtml(item.provider)}</span></div>
+        <div class="build-card-meta">${item.partCount} parts · ${item.totalTriangles.toLocaleString()} tris · ~${item.estGrams}g PLA · ${item.allWatertight ? 'Watertight' : 'Check'}</div>
+      </div>
+    `).join('');
+    body.querySelectorAll('[data-hid]').forEach(el => {
+      el.onclick = async () => {
+        const id = el.dataset.hid;
+        try {
+          const r = await fetch(`/api/builds/${encodeURIComponent(id)}`);
+          const data = await r.json();
+          if (data.ok) {
+            await loadAIBuild(data);
+            aiState.activeBuildId = data.buildId;
+            aiState.sessionId = null;
+            aiState.view = 'chat';
+            aiState.messages.push({
+              role: 'assistant',
+              text: data.meta?.reply || `Loaded ${data.manifest.title}`,
+              build: data,
+            });
+            renderAIDrawer();
+          }
+        } catch (err) {
+          console.error(err);
+        }
+      };
+    });
+    return;
+  }
+
+  const starters = state.lang === 'zh' ? [
+    '做一个黑金双色桌搭手机支架，带底部充电理线槽和防滑前挡边，分 3 个免支撑卡扣零件',
+    '做一个三齿轮桌面行星减速器玩具（中心太阳轮 + 3 个行星轮 + 外齿圈底座），金黑配色',
+    '做一个模块化六边形机械风格桌搭笔筒，底座带零钱托盘，分 3 件拼装',
+    '做一个桌面迷你双风扇显卡模型摆件，带散热鳍片底座、双风扇叶和顶盖导风罩',
+  ] : [
+    'Build a matte-black & silk-gold desk phone stand with a rear charging cable channel in 3 snap-fit parts',
+    'Design a 3-piece desktop planetary gear fidget toy (sun gear, planet carrier, outer base ring) in gold & charcoal',
+    'Create a modular hexagonal mechanical pen cup with a snap-on coin tray base in 3 printable parts',
+    'Build a mini dual-fan GPU desk display model with finned base, dual fan rotors, and top shroud',
+  ];
+
+  let htmlParts = [];
+  if (aiState.messages.length === 0) {
+    htmlParts.push(`
+      <div class="card-sub">${T('Chat directly with your local agy or codex account. Every reply compiles watertight multi-part STLs and loads straight onto the CoreXY print bed.', '直接和本机已登录的 agy 或 codex 账号对话，专注生成可 3D 打印的多件水密模型，自动上 CoreXY 热床预览打印与拼装。')}</div>
+      <div class="starter-wrap">
+        <div class="starter-label">${T('Quick Model Prompts', '一键试试这些 3D 模型')}</div>
+        ${starters.map((s, i) => `<button class="starter-chip" data-starter="${i}">${escapeHtml(s)}</button>`).join('')}
+      </div>
+    `);
+  } else {
+    for (let i = 0; i < aiState.messages.length; i++) {
+      const m = aiState.messages[i];
+      if (m.role === 'user') {
+        htmlParts.push(`<div class="msg user selectable">${escapeHtml(m.text)}</div>`);
+      } else if (m.role === 'error') {
+        htmlParts.push(`<div class="msg err selectable">${escapeHtml(m.text)}</div>`);
+      } else {
+        let card = '';
+        if (m.build && m.build.manifest) {
+          const mf = m.build.manifest;
+          card = `
+            <div class="build-card">
+              <div class="build-card-title">
+                <span>${escapeHtml(mf.title)}</span>
+                <span style="color:var(--green);font-size:11px">${mf.all_watertight ? '✓ Watertight' : '⚠ Check'}</span>
+              </div>
+              <div class="build-card-meta">${mf.part_count} ${T('parts','零件')} · ${mf.total_triangles.toLocaleString()} tris · ~${mf.est_grams}g PLA${m.build.provider ? ' · ' + escapeHtml(m.build.provider) : ''}</div>
+              <div class="build-card-btns">
+                <button class="mini-btn active" data-load-msg="${i}">${T('Load in 3D','加载到 3D')}</button>
+                <button class="mini-btn" data-code-msg="${i}">${T('CAD Code','查看代码')}</button>
+                <button class="mini-btn" data-dl-msg="${i}">${T('Download STLs','下载 STL')}</button>
+              </div>
+            </div>
+          `;
+        }
+        htmlParts.push(`<div class="msg assistant selectable">${formatSimpleMarkdown(m.text)}${card}</div>`);
+      }
+    }
+  }
+  if (aiState.busy) {
+    htmlParts.push(`<div class="msg-status"><span class="spinner"></span><span>${escapeHtml(aiState.statusText || T('Generating 3D model...', '正在生成 3D 模型...'))}</span></div>`);
+  }
+  body.innerHTML = htmlParts.join('');
+  body.scrollTop = body.scrollHeight;
+
+  body.querySelectorAll('[data-starter]').forEach(btn => {
+    btn.onclick = () => {
+      const prompt = starters[Number(btn.dataset.starter)];
+      document.getElementById('ai-input').value = prompt;
+      sendAIPrompt();
+    };
+  });
+  body.querySelectorAll('[data-load-msg]').forEach(btn => {
+    btn.onclick = () => {
+      const b = aiState.messages[Number(btn.dataset.loadMsg)]?.build;
+      if (b) { loadAIBuild(b); aiState.activeBuildId = b.buildId; }
+    };
+  });
+  body.querySelectorAll('[data-code-msg]').forEach(btn => {
+    btn.onclick = () => {
+      const b = aiState.messages[Number(btn.dataset.codeMsg)]?.build;
+      if (b) {
+        document.getElementById('code-modal-title').textContent = `${b.manifest.title} · generate.py`;
+        document.getElementById('code-modal-body').textContent = b.code || '';
+        document.getElementById('code-modal').classList.remove('hidden');
+      }
+    };
+  });
+  body.querySelectorAll('[data-dl-msg]').forEach(btn => {
+    btn.onclick = () => {
+      const b = aiState.messages[Number(btn.dataset.dlMsg)]?.build;
+      if (!b) return;
+      b.manifest.parts.forEach((p, idx) => {
+        setTimeout(() => {
+          const a = document.createElement('a');
+          a.href = `${b.stlBaseUrl}/${encodeURIComponent(p.filename)}`;
+          a.download = p.filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        }, idx * 180);
+      });
+    };
+  });
+}
+
+async function checkLocalBridge(forceRefresh = false) {
+  const isLocal = ['127.0.0.1', 'localhost', '::1'].includes(window.location.hostname);
+  if (!isLocal) {
+    aiState.bridgeOnline = false;
+    renderProviderBar();
+    renderAIDrawer();
+    return;
+  }
+  try {
+    const r = await fetch(forceRefresh ? '/api/providers?refresh=1' : '/api/providers');
+    if (!r.ok) throw new Error('Bridge unavailable');
+    const data = await r.json();
+    aiState.bridgeOnline = true;
+    aiState.providers = data.providers;
+    if (!aiState.providers[aiState.selectedProvider]?.available) {
+      if (aiState.providers.agy?.available) aiState.selectedProvider = 'agy';
+      else if (aiState.providers.codex?.available) aiState.selectedProvider = 'codex';
+    }
+    const hr = await fetch('/api/builds');
+    if (hr.ok) {
+      const hd = await hr.json();
+      aiState.history = hd.builds || [];
+    }
+    renderProviderBar();
+    renderAIDrawer();
+  } catch {
+    aiState.bridgeOnline = false;
+    renderProviderBar();
+    renderAIDrawer();
+  }
+}
+
+async function sendAIPrompt() {
+  if (aiState.busy || !aiState.bridgeOnline) return;
+  const input = document.getElementById('ai-input');
+  const prompt = input.value.trim();
+  if (!prompt) return;
+
+  input.value = '';
+  aiState.view = 'chat';
+  aiState.messages.push({ role: 'user', text: prompt });
+  aiState.busy = true;
+  aiState.statusText = aiState.selectedProvider === 'codex'
+    ? T('Connecting to Codex...', '正在连接 Codex...')
+    : T('Connecting to Antigravity...', '正在连接 Antigravity...');
+  renderAIDrawer();
+
+  try {
+    const resp = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        provider: aiState.selectedProvider,
+        model: aiState.selectedModel,
+        prompt,
+        sessionId: aiState.sessionId,
+        buildId: aiState.activeBuildId,
+      }),
+    });
+
+    if (!resp.ok) {
+      const errData = await resp.json().catch(() => ({ error: resp.statusText }));
+      throw new Error(errData.error || `HTTP ${resp.status}`);
+    }
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    let curEvent = 'message';
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const chunks = buf.split('\n\n');
+      buf = chunks.pop() || '';
+      for (const block of chunks) {
+        let evName = 'message';
+        let dataStr = '';
+        for (const line of block.split('\n')) {
+          if (line.startsWith('event:')) evName = line.slice(6).trim();
+          else if (line.startsWith('data:')) dataStr += line.slice(5).trim();
+        }
+        if (!dataStr) continue;
+        const payload = JSON.parse(dataStr);
+        if (evName === 'status') {
+          aiState.statusText = payload.message || 'Working...';
+          renderAIDrawer();
+        } else if (evName === 'result') {
+          aiState.sessionId = payload.sessionId;
+          aiState.activeBuildId = payload.buildId;
+          aiState.messages.push({
+            role: 'assistant',
+            text: payload.reply,
+            build: payload,
+          });
+          await loadAIBuild(payload);
+          const hr = await fetch('/api/builds');
+          if (hr.ok) aiState.history = (await hr.json()).builds || [];
+        } else if (evName === 'error') {
+          aiState.messages.push({ role: 'error', text: payload.message || 'Generation failed' });
+        }
+      }
+    }
+  } catch (err) {
+    aiState.messages.push({ role: 'error', text: err.message || String(err) });
+  } finally {
+    aiState.busy = false;
+    aiState.statusText = '';
+    renderAIDrawer();
+  }
+}
+
+// ============================================================================
+// 6. MAIN STUDIO INSPECTOR & DOCK UI
+// ============================================================================
 function updateUI() {
-  document.getElementById('brand-sub').textContent = state.mode === 'demo'
-    ? T('· Geneva Drive Showcase', '· 黑金透视日内瓦间歇齿轮')
+  document.getElementById('brand-sub').textContent =
+    state.mode === 'demo' ? T('· Geneva Drive Showcase', '· 黑金透视日内瓦间歇齿轮')
+    : state.mode === 'ai' && aiBuild ? `· ${aiBuild.manifest.title}`
     : `· ${customItems.length} ${T('Custom STL(s)', '个自定义 STL')}`;
+
   document.getElementById('btn-import').textContent = T('+ Import STL', '+ 导入 STL');
   document.getElementById('btn-demo').textContent = T('↩ Geneva Demo', '↩ 返回日内瓦示例');
   document.getElementById('btn-demo').classList.toggle('hidden', state.mode === 'demo');
@@ -711,6 +1360,29 @@ function updateUI() {
       side.querySelectorAll('[data-eye]').forEach(btn => {
         btn.onclick = () => { state.visible[btn.dataset.eye] = !state.visible[btn.dataset.eye]; updateUI(); };
       });
+    } else if (state.mode === 'ai' && aiBuild) {
+      const mf = aiBuild.manifest;
+      document.getElementById('hud-k').textContent = 'EDITOR · AI CAD BUILD';
+      document.getElementById('hud-v').textContent = mf.title;
+      document.getElementById('hud-s').textContent = `${mf.part_count} parts · ${mf.total_triangles.toLocaleString()} tris · ~${mf.est_grams}g PLA`;
+      side.innerHTML = `
+        <div class="card-title"><span>${T('AI Parts', 'AI 生成零件')} (${mf.part_count})</span><span style="color:var(--green);font-size:11px">${mf.all_watertight ? T('All Watertight', '全水密') : 'Check'}</span></div>
+        <div class="stat-grid">
+          <div class="stat-pill"><div class="stat-k">${T('FILAMENT', '预估耗材')}</div><div class="stat-v gold">~${mf.est_grams} g</div></div>
+          <div class="stat-pill"><div class="stat-k">${T('PRINT HEIGHT', '最大层高')}</div><div class="stat-v">${mf.max_print_z} mm</div></div>
+        </div>
+        ${aiBuild.items.map((it, idx) => `
+          <div class="part-row">
+            <span class="swatch" style="background:${escapeHtml(it.color)}"></span>
+            <div class="part-meta"><div class="part-name">${escapeHtml(it.name)}</div><div class="part-spec">${it.size.join('×')}mm · ${it.est_grams}g</div></div>
+            <a class="part-eye" href="${it.url}" download="${escapeHtml(it.filename)}" title="Download STL">↓</a>
+            <button class="part-eye ${it.visible?'on':''}" data-aeye="${idx}">${it.visible?T('Show','显示'):T('Hide','隐藏')}</button>
+          </div>
+        `).join('')}
+      `;
+      side.querySelectorAll('[data-aeye]').forEach(btn => {
+        btn.onclick = () => { const i = Number(btn.dataset.aeye); aiBuild.items[i].visible = !aiBuild.items[i].visible; updateUI(); };
+      });
     } else {
       const totalT = customItems.reduce((a, b) => a + b.tris, 0);
       document.getElementById('hud-k').textContent = 'EDITOR · CUSTOM STL';
@@ -721,7 +1393,7 @@ function updateUI() {
         ${customItems.map((it, idx) => `
           <div class="part-row">
             <span class="swatch" style="background:#d8a84e"></span>
-            <div class="part-meta"><div class="part-name">${it.name}</div><div class="part-spec">${it.size.map(v=>v.toFixed(1)).join('×')}mm · ${it.tris.toLocaleString()} tris</div></div>
+            <div class="part-meta"><div class="part-name">${escapeHtml(it.name)}</div><div class="part-spec">${it.size.map(v=>v.toFixed(1)).join('×')}mm · ${it.tris.toLocaleString()} tris</div></div>
             <button class="part-eye ${it.visible?'on':''}" data-ceye="${idx}">${it.visible?T('Show','显示'):T('Hide','隐藏')}</button>
           </div>
         `).join('')}
@@ -732,25 +1404,26 @@ function updateUI() {
     }
     dock.classList.add('hidden');
   } else if (state.tab === 'build') {
-    const showDual = state.mode === 'demo';
+    const showPlates = (state.mode === 'demo');
+    const hasAssemble = (state.mode === 'demo' || (state.mode === 'ai' && aiBuild && aiBuild.items.length >= 1));
     side.innerHTML = `
-      ${showDual ? `
+      ${showPlates ? `
       <div class="sub-toggle">
         <button class="sub-btn ${state.buildSub==='steps'?'active':''}" id="bs-steps">${T('Steps · Print', 'Steps 打印拼装')}</button>
         <button class="sub-btn ${state.buildSub==='parts'?'active':''}" id="bs-parts">${T('Parts · Plates', 'Parts 双盘排板')}</button>
       </div>` : ''}
-      ${(state.buildSub === 'steps' || !showDual) ? `
-        <div class="card-title"><span>${T('Build Simulation', '制造与拼装流程')}</span><span style="color:var(--gold);font-size:11px">${showDual ? '2 Steps' : '1 Step'}</span></div>
+      ${(state.buildSub === 'steps' || !showPlates) ? `
+        <div class="card-title"><span>${T('Build Simulation', '制造与拼装流程')}</span><span style="color:var(--gold);font-size:11px">${hasAssemble ? '2 Steps' : '1 Step'}</span></div>
         <div class="part-row clickable ${state.buildStep===1?'step-active':''}" id="pick-step1">
           <span class="swatch" style="background:var(--gold)"></span>
           <div class="part-meta"><div class="part-name">${T('Step 1 · CoreXY Layer Print', 'Step 1 · 逐层 3D 打印')}</div><div class="part-spec">${T('Real clipping-plane layer growth', 'CoreXY 逐层生长 · 全免支撑')}</div></div>
         </div>
-        ${showDual ? `
+        ${hasAssemble ? `
         <div class="part-row clickable ${state.buildStep===2?'step-active':''}" id="pick-step2">
           <span class="swatch" style="background:var(--green)"></span>
-          <div class="part-meta"><div class="part-name">${T('Step 2 · Snap-Fit Assembly', 'Step 2 · 30 秒免胶水拼装')}</div><div class="part-spec">${T('Drive → Geneva → Dual Shaft Caps', '主驱轮 → 十字轮 → 双轴帽压入')}</div></div>
+          <div class="part-meta"><div class="part-name">${T('Step 2 · Snap-Fit Assembly', 'Step 2 · 分件拼装演示')}</div><div class="part-spec">${state.mode==='ai' && aiBuild ? `${aiBuild.items.length} ${T('modular parts drop into place','个模块依次落位拼装')}` : T('Drive → Geneva → Dual Shaft Caps', '主驱轮 → 十字轮 → 双轴帽压入')}</div></div>
         </div>` : ''}
-        <div class="card-sub">${T('Scrub the timeline below to inspect any layer height, or drop your own .STL file anywhere on the window.', '拖动下方进度条可查看任意打印层高，或直接把任意 .STL 文件拖进窗口模拟打印。')}</div>
+        <div class="card-sub">${T('Scrub the timeline below to inspect any layer height, drop your own .STL, or open AI Build to generate new models.', '拖动下方进度条可查看任意层高，拖入 .STL 文件，或点右上角「AI 对话建模」直接生成新模型。')}</div>
       ` : `
         <div class="card-title"><span>${T('Dual-Plate Slicing Plan', '2 盘分色切片方案')}</span><span style="color:var(--green);font-size:11px">${T('Zero AMS Waste', '零换色废料')}</span></div>
         <div class="stat-grid">
@@ -759,14 +1432,13 @@ function updateUI() {
         </div>
         <div class="part-row"><span class="swatch" style="background:#262b36"></span><div class="part-meta"><div class="part-name">Plate 1 · Matte PLA-CF Black</div><div class="part-spec">Chassis ×1 + Caps ×2 · ~46.4g</div></div></div>
         <div class="part-row"><span class="swatch" style="background:#e4b34f"></span><div class="part-meta"><div class="part-name">Plate 2 · Silk PLA Gold</div><div class="part-spec">Drive ×1 + Geneva ×1 · ~20.3g</div></div></div>
-        <div class="card-sub">${T('Print walls Outer/Inner, 3 walls, 20% gyroid infill. Zero supports required on Bambu A1/P1/X1 or Prusa.', '推荐外壁先外后内，3 墙 20% 螺旋填充，全免支撑打印。')}</div>
       `}
     `;
-    if (showDual) {
+    if (showPlates) {
       side.querySelector('#bs-steps').onclick = () => { state.buildSub = 'steps'; applyMaterials(); updateUI(); resetCameraForCurrentView(); };
       side.querySelector('#bs-parts').onclick = () => { state.buildSub = 'parts'; applyMaterials(); updateUI(); resetCameraForCurrentView(); };
     }
-    if (state.buildSub === 'steps' || !showDual) {
+    if (state.buildSub === 'steps' || !showPlates) {
       side.querySelector('#pick-step1').onclick = () => { state.buildStep = 1; state.buildProgress = 0; state.buildPlaying = true; applyMaterials(); updateUI(); resetCameraForCurrentView(); };
       const s2 = side.querySelector('#pick-step2');
       if (s2) s2.onclick = () => { state.buildStep = 2; state.buildProgress = 0; state.buildPlaying = true; applyMaterials(); updateUI(); resetCameraForCurrentView(); };
@@ -777,7 +1449,7 @@ function updateUI() {
         <span class="dock-label" id="d-pct">${Math.round(state.buildProgress*100)}%</span>
         <div class="dock-sep"></div>
         <button class="dock-btn" id="d-restart">↺ ${T('Restart', '重播')}</button>
-        ${showDual ? `<button class="dock-btn" id="d-next">${state.buildStep===1 ? T('Next: Assemble →', '下一步：拼装 →') : T('← Back to Print', '← 回看打印')}</button>` : ''}
+        ${hasAssemble ? `<button class="dock-btn" id="d-next">${state.buildStep===1 ? T('Next: Assemble →', '下一步：拼装 →') : T('← Back to Print', '← 回看打印')}</button>` : ''}
       `;
       dock.querySelector('#d-play').onclick = () => { state.buildPlaying = !state.buildPlaying; updateUI(); };
       dock.querySelector('#d-prog').oninput = (e) => { state.buildProgress = Number(e.target.value)/1000; state.buildPlaying = false; updateUI(); };
@@ -789,8 +1461,14 @@ function updateUI() {
     }
   } else {
     side.innerHTML = `
-      <div class="card-title"><span>${T('Try it · Interactive Stage', 'Try it · 交互物理舞台')}</span><span style="color:var(--cyan);font-size:11px">${T('Live Sim', '实时仿真')}</span></div>
-      ${state.mode === 'custom' ? `
+      <div class="card-title"><span>${T('Try it · Interactive Stage', 'Try it · 交互舞台')}</span><span style="color:var(--cyan);font-size:11px">${T('Live Sim', '实时仿真')}</span></div>
+      ${state.mode === 'ai' && aiBuild ? `
+        <div class="card-sub">${escapeHtml(aiBuild.manifest.subtitle || T('Assembled AI build on workbench. Use Explode or X-Ray to inspect tolerances, or keep chatting in AI Build to iterate.', 'AI 生成模型已拼装上桌。可切换分层爆炸或 X-Ray 检查间隙，或在左侧继续对话修改。'))}</div>
+        <div style="display:flex;gap:8px;">
+          <button class="chip-btn" style="flex:1" id="btn-ex-open">⬆ ${T('Explode', '全部展开')}</button>
+          <button class="chip-btn" style="flex:1" id="btn-ex-close">⬇ ${T('Assemble', '一键装回')}</button>
+        </div>
+      ` : state.mode === 'custom' ? `
         <div class="card-sub">${T('Inspecting your imported STL(s) on the studio workbench. Switch to X-Ray or Explode to review multi-part spacing.', '正在木桌舞台预览导入的 STL，可切换透视或分层展开查看间距。')}</div>
       ` : state.tryScene === 'drive' ? `
         <div class="card-sub">${T('Exact 4-slot Geneva kinematics: 90° pin-driven index, 270° crescent-locked dwell with zero play.', '严格按 4 槽日内瓦运动学方程驱动：前 90° 拨销步进，后 270° 月牙锁止零晃动。')}</div>
@@ -813,6 +1491,7 @@ function updateUI() {
         <div class="card-sub">${T('Translucent Geneva wheel reveals the cyan pin orbit and emerald 270° crescent locking arc.', '半透明十字轮高亮青色拨销轨迹圆与绿色 270° 月牙锁止弧。')}</div>
       `}
     `;
+
     if (state.mode === 'demo' && state.tryScene === 'drive') {
       side.querySelector('#btn-step90').onclick = () => {
         state.tryPlaying = false;
@@ -829,24 +1508,26 @@ function updateUI() {
       };
       side.querySelector('#btn-dir').onclick = () => { state.dir *= -1; updateUI(); };
       side.querySelector('#btn-sfx').onclick = () => { soundEnabled = !soundEnabled; playClickSound(); updateUI(); };
-    } else if (state.mode === 'demo' && state.tryScene === 'explode') {
-      side.querySelector('#btn-ex-open').onclick = () => { state.explodeTarget = 1.0; };
-      side.querySelector('#btn-ex-close').onclick = () => { state.explodeTarget = 0.0; };
     }
+    const exo = side.querySelector('#btn-ex-open'), exc = side.querySelector('#btn-ex-close');
+    if (exo) exo.onclick = () => { state.tryScene = 'explode'; state.explodeTarget = 1.0; applyMaterials(); updateUI(); };
+    if (exc) exc.onclick = () => { state.explodeTarget = 0.0; };
 
     dock.classList.remove('hidden');
     dock.innerHTML = `
-      <button class="dock-btn ${state.tryScene==='drive'?'active':''}" id="ts-drive">${T('Drive', '驱动转动')}</button>
+      <button class="dock-btn ${state.tryScene==='drive'?'active':''}" id="ts-drive">${state.mode==='demo' ? T('Drive', '驱动转动') : T('Inspect', '成品展示')}</button>
       <button class="dock-btn ${state.tryScene==='explode'?'active':''}" id="ts-explode">${T('Explode', '分层拆装')}</button>
-      <button class="dock-btn ${state.tryScene==='xray'?'active':''}" id="ts-xray">${T('X-Ray Lock', '锁止透视')}</button>
+      <button class="dock-btn ${state.tryScene==='xray'?'active':''}" id="ts-xray">${T('X-Ray', '透视检查')}</button>
       <div class="dock-sep"></div>
       ${state.tryScene === 'explode' ? `
         <span class="dock-label">${T('Spread', '拆解度')}</span>
         <input class="dock-range" id="d-ex" type="range" min="0" max="100" value="${Math.round(state.explodeTarget*100)}" />
-      ` : `
+      ` : state.mode === 'demo' ? `
         <button class="dock-btn active" id="d-tplay">${state.tryPlaying ? '⏸' : '▶'}</button>
         <input class="dock-range" id="d-rpm" type="range" min="8" max="110" value="${state.rpm}" />
         <span class="dock-label">${state.rpm} rpm</span>
+      ` : `
+        <button class="dock-btn ${state.autoRotate?'active':''}" id="d-spin">${state.autoRotate ? T('⏸ Orbit', '⏸ 停止旋转') : T('↻ Turntable', '↻ 展台旋转')}</button>
       `}
     `;
     dock.querySelector('#ts-drive').onclick = () => { state.tryScene='drive'; state.explodeTarget=0; applyMaterials(); updateUI(); resetCameraForCurrentView(); };
@@ -854,14 +1535,17 @@ function updateUI() {
     dock.querySelector('#ts-xray').onclick = () => { state.tryScene='xray'; state.explodeTarget=0; state.tryPlaying=true; applyMaterials(); updateUI(); resetCameraForCurrentView(); };
     if (state.tryScene === 'explode') {
       dock.querySelector('#d-ex').oninput = (e) => { state.explodeTarget = Number(e.target.value)/100; };
-    } else {
+    } else if (state.mode === 'demo') {
       dock.querySelector('#d-tplay').onclick = () => { state.tryPlaying = !state.tryPlaying; updateUI(); };
       dock.querySelector('#d-rpm').oninput = (e) => { state.rpm = Number(e.target.value); updateUI(); };
+    } else {
+      dock.querySelector('#d-spin').onclick = () => { state.autoRotate = !state.autoRotate; controls.autoRotate = state.autoRotate; controls.autoRotateSpeed = 1.6; updateUI(); };
     }
   }
+  renderAIDrawer();
 }
 
-// Header & Drag-Drop Events
+// Header, Drawer & Drag-Drop Events
 document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.onclick = () => {
     state.tab = btn.dataset.tab;
@@ -869,6 +1553,30 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     applyMaterials(); updateUI(); resetCameraForCurrentView();
   };
 });
+document.getElementById('btn-ai').onclick = () => setAIDrawerOpen(!aiState.open);
+document.getElementById('ai-btn-close').onclick = () => setAIDrawerOpen(false);
+document.getElementById('ai-btn-history').onclick = () => { aiState.view = aiState.view === 'history' ? 'chat' : 'history'; renderAIDrawer(); };
+document.getElementById('ai-btn-new').onclick = () => {
+  aiState.sessionId = null;
+  aiState.activeBuildId = null;
+  aiState.messages = [];
+  aiState.view = 'chat';
+  renderAIDrawer();
+};
+document.getElementById('prov-agy').onclick = () => { aiState.selectedProvider = 'agy'; aiState.selectedModel = ''; renderProviderBar(); };
+document.getElementById('prov-codex').onclick = () => { aiState.selectedProvider = 'codex'; aiState.selectedModel = ''; renderProviderBar(); };
+document.getElementById('ai-model-select').onchange = (e) => { aiState.selectedModel = e.target.value; };
+document.getElementById('ai-btn-refresh').onclick = () => checkLocalBridge(true);
+document.getElementById('ai-send').onclick = () => sendAIPrompt();
+document.getElementById('ai-input').addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    e.preventDefault();
+    sendAIPrompt();
+  }
+});
+document.getElementById('code-modal-close').onclick = () => document.getElementById('code-modal').classList.add('hidden');
+document.getElementById('code-modal').onclick = (e) => { if (e.target.id === 'code-modal') document.getElementById('code-modal').classList.add('hidden'); };
+
 document.getElementById('btn-import').onclick = () => document.getElementById('stl-file-input').click();
 document.getElementById('stl-file-input').onchange = (e) => { handleSTLFiles(e.target.files); e.target.value = ''; };
 document.getElementById('btn-demo').onclick = () => { state.mode = 'demo'; state.tab = 'build'; state.buildStep = 1; state.buildProgress = 0; state.buildPlaying = true; applyMaterials(); updateUI(); resetCameraForCurrentView(); };
@@ -883,7 +1591,7 @@ window.addEventListener('dragleave', (e) => { if (e.relatedTarget === null) drop
 window.addEventListener('drop', (e) => { e.preventDefault(); dropEl.classList.remove('show'); handleSTLFiles(e.dataTransfer.files); });
 
 // ============================================================================
-// 5. ANIMATION LOOP
+// 7. ANIMATION LOOP (DEMO + CUSTOM STL + AI MULTI-PART BUILDS)
 // ============================================================================
 function easeOutCubic(t) { return 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3); }
 function lerp(a, b, t) { return a + (b - a) * t; }
@@ -891,23 +1599,118 @@ function lerp(a, b, t) { return a + (b - a) * t; }
 let prevTime = performance.now();
 function updateScene(dt) {
   const isDemo = (state.mode === 'demo');
+  const isAI = (state.mode === 'ai' && Boolean(aiBuild));
   demoRoot.visible = isDemo;
-  customRoot.visible = !isDemo;
+  customRoot.visible = (state.mode === 'custom');
+  aiRoot.visible = isAI;
 
   cadGrid.visible = (state.tab === 'editor' || (state.tab === 'build' && state.buildSub === 'parts' && isDemo));
   printerGroup.visible = (state.tab === 'build' && (state.buildSub === 'steps' || !isDemo) && state.buildStep === 1);
   dualPlatesGroup.visible = (state.tab === 'build' && state.buildSub === 'parts' && isDemo);
-  deskGroup.visible = (state.tab === 'try' || (state.tab === 'build' && state.buildSub === 'steps' && state.buildStep === 2 && isDemo));
+  deskGroup.visible = (state.tab === 'try' || (state.tab === 'build' && state.buildSub === 'steps' && state.buildStep === 2 && (isDemo || isAI)));
   overlayGroup.visible = (isDemo && state.tab === 'try' && state.tryScene === 'xray');
 
   if (isDemo) {
     for (const [k, m] of Object.entries(parts)) m.visible = (state.tab === 'editor') ? state.visible[k] : true;
+  } else if (isAI) {
+    for (const it of aiBuild.items) it.mesh.visible = (state.tab === 'editor') ? it.visible : true;
   } else {
     for (const it of customItems) it.mesh.visible = (state.tab === 'editor') ? it.visible : true;
   }
 
+  // ---- AI MULTI-PART BUILD MODE ----
+  if (isAI) {
+    const items = aiBuild.items;
+    const maxZ = Math.max(5, aiBuild.manifest.max_print_z || 30);
+    if (state.tab === 'editor') {
+      for (const it of items) {
+        it.mesh.position.set(it.assemble_pos[0], it.assemble_pos[1], it.assemble_pos[2]);
+        it.mesh.rotation.set(0, 0, 0);
+      }
+    } else if (state.tab === 'build') {
+      if (state.buildStep === 1) {
+        if (state.buildPlaying) {
+          state.buildProgress += dt * 0.085;
+          if (state.buildProgress >= 1.0) {
+            state.buildStep = 2; state.buildProgress = 0.0;
+            applyMaterials(); updateUI(); resetCameraForCurrentView();
+            return;
+          }
+        }
+        const p = state.buildProgress;
+        for (const it of items) {
+          it.mesh.position.set(it.print_pos[0], it.print_pos[1], 0);
+          it.mesh.rotation.set(0, 0, 0);
+        }
+        const curZ = Math.max(0.2, p * (maxZ + 0.4));
+        printClipPlane.constant = curZ;
+        const active = items.filter(it => it.size[2] >= curZ - 0.5);
+        const focus = active.length ? active[Math.floor(p * 30) % active.length] : items[0];
+        const tFast = p * 95;
+        const tx = focus.print_pos[0] + Math.sin(tFast * 2.8) * Math.min(36, focus.size[0] * 0.35);
+        const tz = -focus.print_pos[1] + Math.cos(tFast * 2.1) * Math.min(36, focus.size[1] * 0.35);
+        gantryGroup.position.set(0, curZ, tz);
+        toolhead.position.set(tx, 0, 0);
+        spoolGroup.rotation.z -= dt * 1.4;
+
+        const pct = Math.round(p * 100);
+        const layers = Math.max(1, Math.round(maxZ / 0.16));
+        const curLayer = Math.max(1, Math.round(curZ / 0.16));
+        document.getElementById('hud-k').textContent = 'BUILD IT · STEP 1 / 2';
+        document.getElementById('hud-v').textContent = `${T('CoreXY Print', 'CoreXY 逐层打印')} · ${aiBuild.manifest.title}`;
+        document.getElementById('hud-s').textContent = `Layer ${curLayer}/${layers} · Z = ${curZ.toFixed(1)} / ${maxZ.toFixed(1)} mm · ${pct}%`;
+        const sl = document.getElementById('d-prog'), lbl = document.getElementById('d-pct');
+        if (sl) sl.value = Math.round(p * 1000);
+        if (lbl) lbl.textContent = pct + '%';
+      } else {
+        if (state.buildPlaying) {
+          state.buildProgress += dt * 0.15;
+          if (state.buildProgress >= 1.0) { state.buildProgress = 1.0; state.buildPlaying = false; updateUI(); }
+        }
+        const p = state.buildProgress;
+        const n = Math.max(1, items.length);
+        let activeNote = T('Assembled · Ready to Inspect', '拼装完成 · 可切换 Try it 查看');
+        items.forEach((it, idx) => {
+          const segStart = idx / n * 0.86;
+          const segLen = Math.max(0.18, 0.88 / n);
+          const t = easeOutCubic((p - segStart) / segLen);
+          const dropZ = it.assemble_pos[2] + 58 + idx * 10;
+          const offX = (idx % 2 === 0 ? -1 : 1) * (idx === 0 ? 0 : 28);
+          it.mesh.position.set(
+            lerp(it.assemble_pos[0] + offX, it.assemble_pos[0], t),
+            it.assemble_pos[1],
+            lerp(dropZ, it.assemble_pos[2], t)
+          );
+          if (p >= segStart && p <= segStart + segLen) activeNote = it.step_note || it.name;
+        });
+        const pct = Math.round(p * 100);
+        document.getElementById('hud-k').textContent = 'BUILD IT · STEP 2 / 2';
+        document.getElementById('hud-v').textContent = activeNote;
+        document.getElementById('hud-s').textContent = `${items.length} ${T('parts · Snap-Fit Assembly ·', '零件 · 拼装进度 ·')} ${pct}%`;
+        const sl = document.getElementById('d-prog'), lbl = document.getElementById('d-pct');
+        if (sl) sl.value = Math.round(p * 1000);
+        if (lbl) lbl.textContent = pct + '%';
+      }
+    } else {
+      state.explodeAmt += (state.explodeTarget - state.explodeAmt) * Math.min(1, dt * 6.5);
+      const ex = state.explodeAmt;
+      items.forEach((it) => {
+        const ev = it.explode_vec || [0, 0, 20];
+        it.mesh.position.set(
+          it.assemble_pos[0] + ev[0] * ex,
+          it.assemble_pos[1] + ev[1] * ex,
+          it.assemble_pos[2] + ev[2] * ex
+        );
+      });
+      document.getElementById('hud-k').textContent = 'TRY IT · ' + state.tryScene.toUpperCase();
+      document.getElementById('hud-v').textContent = aiBuild.manifest.title;
+      document.getElementById('hud-s').textContent = `${items.length} parts · ${aiBuild.manifest.total_triangles.toLocaleString()} tris · ~${aiBuild.manifest.est_grams}g PLA`;
+    }
+    return;
+  }
+
+  // ---- CUSTOM STL IMPORT MODE ----
   if (!isDemo) {
-    // Custom STL mode
     if (state.tab === 'build') {
       if (state.buildPlaying) {
         state.buildProgress += dt * 0.085;
@@ -937,7 +1740,7 @@ function updateScene(dt) {
     return;
   }
 
-  // Demo Geneva Drive mode
+  // ---- DEFAULT GENEVA DRIVE SHOWCASE MODE ----
   if (state.tab === 'editor') {
     const g = computeGenevaAngle(driveAngle);
     parts.base.position.set(0, 0, 0); parts.base.rotation.set(0, 0, 0);
@@ -1046,6 +1849,7 @@ function updateScene(dt) {
 }
 
 window.__setStudioState = (patch) => {
+  if (patch.aiOpen !== undefined) setAIDrawerOpen(Boolean(patch.aiOpen));
   Object.assign(state, patch);
   if (patch.explodeAmt !== undefined) state.explodeTarget = patch.explodeAmt;
   applyMaterials(); updateUI(); resetCameraForCurrentView(); updateScene(0);
@@ -1061,6 +1865,9 @@ window.addEventListener('resize', () => {
 applyMaterials();
 updateUI();
 resetCameraForCurrentView();
+checkLocalBridge().then(() => {
+  if (aiState.bridgeOnline) setAIDrawerOpen(true);
+});
 
 function animate(now) {
   requestAnimationFrame(animate);
